@@ -54,6 +54,13 @@
 <!--			<version>1.0-SNAPSHOT</version>-->
 		</dependency>
 
+		<!-- AWS SSM (opcional no commons-utils, utilizado pelo commons-security para Parameter Store) -->
+		<dependency>
+			<groupId>software.amazon.awssdk</groupId>
+			<artifactId>ssm</artifactId>
+			<version>2.21.12</version>
+		</dependency>
+
 		<dependency>
 			<groupId>org.projectlombok</groupId>
 			<artifactId>lombok</artifactId>
