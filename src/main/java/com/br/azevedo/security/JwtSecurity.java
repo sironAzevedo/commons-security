@@ -35,9 +35,18 @@ public class JwtSecurity {
     }
 
     public void validateAuthorization(String token, HttpServletRequest currentRequest) {
+        validateAuthorization(token, currentRequest, null);
+    }
+
+    public void validateAuthorization(String token, HttpServletRequest currentRequest, RequireRoles requiredRoles) {
         try {
             TokenValidationStrategy strategy = tokenValidatorFactory.getStrategy(token);
-            strategy.validate(currentRequest != null ? currentRequest : this.request);
+            HttpServletRequest targetRequest = currentRequest != null ? currentRequest : this.request;
+            if (requiredRoles != null) {
+                strategy.validate(targetRequest, requiredRoles);
+            } else {
+                strategy.validate(targetRequest);
+            }
         }
 
 //        catch (ExpiredJwtException e) {

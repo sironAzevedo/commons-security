@@ -6,6 +6,7 @@ import com.br.azevedo.exception.NotFoundException;
 import com.br.azevedo.infra.cache.redis.repository.ICacheRepository;
 import com.br.azevedo.security.EnableSecurity;
 import com.br.azevedo.security.JwtSecurity;
+import com.br.azevedo.security.RequireRoles;
 import com.br.azevedo.security.audit.SecurityAuditLogger;
 import com.br.azevedo.security.service.ScannerProtectionService;
 import com.br.azevedo.security.strategy.TokenValidatorFactory;
@@ -127,25 +128,27 @@ public class AuthorizationInterceptor implements HandlerInterceptor {
             return true;
         }
 
-        // 4. Resolver metadados das anotações global e local (@EnableSecurity)
+        // 4. Resolver metadados das anotações global, local (@EnableSecurity) e RBAC (@RequireRoles / @AdminOnly)
         EnableSecurity globalSecurity = metadataResolver.getGlobalSecurityAnnotation(this.applicationContext);
         EnableSecurity localSecurity = metadataResolver.getLocalSecurityAnnotation(handler);
+        RequireRoles requiredRoles = metadataResolver.getRequiredRoles(handler);
 
         // 5. Verificar se é uma requisição pública (pelo sistema, publicPaths ou publicMethods)
-        if (metadataResolver.isPublicRequest(request, handler, globalSecurity, localSecurity)) {
+        // Endpoints explicitamente anotados com @RequireRoles / @AdminOnly nunca são tratados como públicos.
+        if (requiredRoles == null && metadataResolver.isPublicRequest(request, handler, globalSecurity, localSecurity)) {
             return true;
         }
 
         // 6. Determinar se a segurança está ativa para este endpoint
-        boolean isSecurityActive = (globalSecurity != null) || (localSecurity != null);
+        boolean isSecurityActive = (globalSecurity != null) || (localSecurity != null) || (requiredRoles != null);
         if (!isSecurityActive) {
             // Endpoint não possui anotação e segurança global não está ativa -> Permite acesso aberto
             return true;
         }
 
-        // 7. Validar autorização do token e transactionid para endpoint protegido
+        // 7. Validar autorização do token (incluindo RBAC) e transactionid para endpoint protegido
         try {
-            validateAuthorization(request.getHeader(AUTHORIZATION), request);
+            validateAuthorization(request.getHeader(AUTHORIZATION), request, requiredRoles);
             validateTransactionId(request.getHeader(TRANSACTION_ID));
         } catch (Exception ex) {
             auditLogger.logUnauthorizedAttempt(request, ex.getMessage(), null);
@@ -166,13 +169,13 @@ public class AuthorizationInterceptor implements HandlerInterceptor {
         }
     }
 
-    private void validateAuthorization(String authorization, HttpServletRequest request) {
+    private void validateAuthorization(String authorization, HttpServletRequest request, RequireRoles requiredRoles) {
         if (StringUtils.isEmpty(authorization)) {
             log.warn("Token não foi enviado");
             throw new AuthenticationException("The access token was not informed.");
         }
 
-        jwtService.validateAuthorization(authorization, request);
+        jwtService.validateAuthorization(authorization, request, requiredRoles);
     }
 
     private boolean isOptionsRequest(HttpServletRequest request) {

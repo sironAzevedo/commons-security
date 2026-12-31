@@ -4,6 +4,7 @@ import com.br.azevedo.exception.AuthenticationException;
 import com.br.azevedo.exception.AuthorizationException;
 import com.br.azevedo.model.dto.UserDTO;
 import com.br.azevedo.model.enums.PerfilEnum;
+import com.br.azevedo.security.RequireRoles;
 import com.br.azevedo.security.models.jwt.AppEntity;
 import com.br.azevedo.security.service.TokenValidationStrategy;
 import jakarta.servlet.http.HttpServletRequest;
@@ -13,8 +14,10 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
 
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -69,6 +72,26 @@ public class AppTokenValidationStrategy implements TokenValidationStrategy {
         boolean isHubServices = url.matches(regexHubServices);
         if (!isDev && !isHubServices) {
             throw new AuthenticationException("origen do token inválido. Entre em contato com o administrador.");
+        }
+    }
+
+    @Override
+    public void validate(HttpServletRequest request, RequireRoles requiredRoles) {
+        validate(request);
+
+        if (requiredRoles == null) {
+            return;
+        }
+
+        if (!requiredRoles.allowApplication()) {
+            throw new AuthorizationException("Acesso negado: tokens de aplicação não são permitidos neste endpoint.");
+        }
+
+        if (requiredRoles.value().length > 0) {
+            Set<PerfilEnum> allowedPerfis = new HashSet<>(Arrays.asList(requiredRoles.value()));
+            if (Collections.disjoint(app.getPerfis(), allowedPerfis)) {
+                throw new AuthorizationException("App não autorizado: perfil necessário ausente.");
+            }
         }
     }
 
