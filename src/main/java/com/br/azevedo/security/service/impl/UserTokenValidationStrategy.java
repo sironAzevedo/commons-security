@@ -4,6 +4,7 @@ import com.br.azevedo.exception.AuthenticationException;
 import com.br.azevedo.exception.AuthorizationException;
 import com.br.azevedo.model.dto.UserDTO;
 import com.br.azevedo.model.enums.PerfilEnum;
+import com.br.azevedo.security.RequireRoles;
 import com.br.azevedo.security.service.TokenValidationStrategy;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.Getter;
@@ -41,6 +42,27 @@ public class UserTokenValidationStrategy implements TokenValidationStrategy {
 
         } else {
             throw new AuthenticationException("The user is not valid.");
+        }
+    }
+
+    @Override
+    public void validate(HttpServletRequest request, RequireRoles requiredRoles) {
+        if (!ObjectUtils.allNotNull(user, user.getId())) {
+            throw new AuthenticationException("The user is not valid.");
+        }
+
+        if (requiredRoles == null || requiredRoles.value().length == 0) {
+            validate(request);
+            return;
+        }
+
+        Set<PerfilEnum> userPerfis = user.getPerfis() == null
+                ? Collections.emptySet()
+                : new HashSet<>(user.getPerfis());
+        Set<PerfilEnum> allowedPerfis = new HashSet<>(Arrays.asList(requiredRoles.value()));
+
+        if (Collections.disjoint(userPerfis, allowedPerfis)) {
+            throw new AuthorizationException("Acesso negado: perfil requerido não encontrado.");
         }
     }
 

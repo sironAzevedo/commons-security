@@ -1,10 +1,12 @@
 package com.br.azevedo.security.utils;
 
 import com.br.azevedo.security.EnableSecurity;
+import com.br.azevedo.security.RequireRoles;
 import jakarta.servlet.http.HttpServletRequest;
 import org.apache.commons.lang3.ArrayUtils;
 import org.apache.commons.lang3.ObjectUtils;
 import org.springframework.context.ApplicationContext;
+import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.core.annotation.AnnotationUtils;
 import org.springframework.stereotype.Component;
 import org.springframework.stereotype.Controller;
@@ -77,6 +79,28 @@ public class SecurityMetadataResolver {
                 return methodAnnotation;
             }
             return AnnotationUtils.findAnnotation(handlerMethod.getBeanType(), EnableSecurity.class);
+        }
+        return null;
+    }
+
+    /**
+     * Localiza a anotação {@link RequireRoles} (incluindo meta-anotações como {@link com.br.azevedo.security.AdminOnly})
+     * no método específico ou na classe do Controller. O método tem precedência sobre a classe.
+     *
+     * @param handler o handler da requisição interceptada.
+     * @return a anotação {@link RequireRoles} resolvida ou null se não houver restrição explícita.
+     */
+    public RequireRoles getRequiredRoles(Object handler) {
+        if (handler instanceof HandlerMethod handlerMethod) {
+            RequireRoles methodAnnotation = AnnotatedElementUtils.findMergedAnnotation(
+                    handlerMethod.getMethod(), RequireRoles.class
+            );
+            if (methodAnnotation != null) {
+                return methodAnnotation;
+            }
+            return AnnotatedElementUtils.findMergedAnnotation(
+                    handlerMethod.getBeanType(), RequireRoles.class
+            );
         }
         return null;
     }
